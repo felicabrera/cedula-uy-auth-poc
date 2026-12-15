@@ -1,0 +1,12 @@
+# Build output
+/cedula-auth
+/dist/
+
+# Downloaded trust anchors (fetched on your machine with `cedula-auth fetch-roots`)
+/trust/
+
+# Never commit anything read from a real card
+*.cer
+*.crt
+*.der
+*.pem
