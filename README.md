@@ -6,11 +6,11 @@ The holder inserts the card and types the PIN. The card signs a fresh random cha
 
 It is part of the research for [ÁGORA](https://github.com/felicabrera/agora), an auditable voting platform for Uruguayan organizations, and answers one question: *can we authenticate a voter with the cédula and its PIN, without going through ID Uruguay?*
 
-> **Status: proof of concept.** It has been tested end to end against the built-in simulated card. It has not yet been run against a real card. See [Known unknowns](#known-unknowns).
+> **Status: proof of concept.** On 15/12/2026 it ran end to end on a Mac with an ACS CCID USB reader and a real cédula: PIN accepted, signature valid, chain up to the ACRN. It has not been tried on other card models yet. See [Known unknowns](#known-unknowns).
 
 ## Read this before using a real card
 
-**A wrong PIN uses up one try. When the tries run out, the card is blocked and only DNIC can unblock it.** The Agesic specimen card blocks after 3 wrong PINs.
+**A wrong PIN uses up one try. When the tries run out, the card is blocked and only DNIC can unblock it.** The number of tries is not the same on every card (one card we tested reported 5), so do not assume a number: the tool reads it from the card and shows it before asking for the PIN.
 
 This tool is built to never cause that:
 
@@ -141,11 +141,10 @@ The program then verifies the RSA signature with the certificate's public key, b
 
 ## Known unknowns
 
-These values come from public sources and have not been confirmed on a real card yet:
-
-- **Key and algorithm references** for signing (`01` and `42`). If signing fails with `6A88` or `6A80`, try `--alg 02` or another `--key-ref`. A failed signing step does not use a PIN try.
+- **Key and algorithm references** for signing (`01` and `42`) come from public sources. They worked on the one real card tested so far. If signing fails with `6A88` or `6A80` on another model, try `--alg 02` or another `--key-ref`. A failed signing step does not use a PIN try.
 - **The June 2026 card model.** Its chip has not been documented publicly. The program reports exactly which step fails.
-- **Whether the issuer certificate is reachable** from the link inside the card's certificate. If it is not, put the Ministerio del Interior CA certificate in `trust/`.
+- **Whether the issuer certificate is reachable** from the link inside the card's certificate. It was on the card tested. If it is not, put the Ministerio del Interior CA certificate in `trust/`.
+- **The revocation list is large.** The Ministerio del Interior CRL was about 13 MB with more than 250,000 entries in December 2026, so the check downloads it on every run and can take a few seconds. Downloads are capped at 64 MB; a bigger file is reported as unchecked instead of being cut, because a cut list fails to parse.
 
 ## Privacy
 
@@ -184,6 +183,6 @@ Linux needs `libpcsclite-dev` and the `pcscd` service. Windows uses WinSCard and
 
 Prueba de concepto para autenticar al titular de una **cédula uruguaya con chip** con un lector USB y el PIN: la cédula firma un desafío al azar y el programa verifica la firma, la cadena del certificado hasta la ACRN, la vigencia y la lista de revocación. Es parte de la investigación de ÁGORA.
 
-**Cuidado con el PIN.** Cada PIN incorrecto gasta un intento y, cuando se terminan, la cédula queda bloqueada hasta ir a la DNIC (la cédula espécimen de Agesic se bloquea con 3 errores). El programa nunca guarda ni completa el PIN, muestra los intentos que quedan antes de pedirlo, no lo intenta si queda uno solo y se detiene ante el primer error. `info` no usa el PIN.
+**Cuidado con el PIN.** Cada PIN incorrecto gasta un intento y, cuando se terminan, la cédula queda bloqueada hasta ir a la DNIC (la cantidad de intentos cambia según la cédula, el programa la lee y la muestra). El programa nunca guarda ni completa el PIN, muestra los intentos que quedan antes de pedirlo, no lo intenta si queda uno solo y se detiene ante el primer error. `info` no usa el PIN.
 
 Pasos en la Mac: instalar las herramientas (`xcode-select --install` y `brew install go`), compilar con `go build -o cedula-auth ./cmd/cedula-auth`, y después `./cedula-auth readers`, `./cedula-auth fetch-roots`, `./cedula-auth info` y, por último, `./cedula-auth login`. Funcionó si termina con `RESULT: PASS`. No hace falta instalar software de Agesic ni del fabricante del lector.

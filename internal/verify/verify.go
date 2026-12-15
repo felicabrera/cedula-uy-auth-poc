@@ -53,9 +53,14 @@ func LoadCertDir(dir string) ([]*x509.Certificate, error) {
 }
 
 // HTTPClient is used for AIA and CRL downloads.
-var HTTPClient = &http.Client{Timeout: 15 * time.Second}
+var HTTPClient = &http.Client{Timeout: 2 * time.Minute}
 
-// Fetch downloads a small file (certificate or CRL).
+// MaxDownload caps certificate and CRL downloads. The Ministerio del
+// Interior CRL is about 13 MB, so the cap leaves room to grow. A file
+// over it is reported, never cut and parsed (a cut CRL fails as malformed).
+var MaxDownload = 64 << 20
+
+// Fetch downloads a certificate or CRL.
 func Fetch(url string) ([]byte, error) {
 	resp, err := HTTPClient.Get(url)
 	if err != nil {
@@ -65,7 +70,14 @@ func Fetch(url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(MaxDownload)+1))
+	if err != nil {
+		return nil, fmt.Errorf("GET %s: %w", url, err)
+	}
+	if len(b) > MaxDownload {
+		return nil, fmt.Errorf("GET %s: larger than %d MB, not checked", url, MaxDownload>>20)
+	}
+	return b, nil
 }
 
 // IntermediatesFromAIA downloads the issuer certificates named in the
@@ -134,12 +146,12 @@ func CheckCRL(cert, issuer *x509.Certificate, at time.Time) (RevocationStatus, e
 			lastErr = err
 			continue
 		}
-		crl, err := x509.ParseRevocationList(b)
+		crl, err := ParseCRL(b)
 		if err != nil {
-			lastErr = fmt.Errorf("%s: %w", u, err)
+			lastErr = fmt.Errorf("%s (%d bytes): %w", u, len(b), err)
 			continue
 		}
-		if err := crl.CheckSignatureFrom(issuer); err != nil {
+		if err := crl.checkSignature(issuer); err != nil {
 			lastErr = fmt.Errorf("%s: CRL signature does not match the issuer: %w", u, err)
 			continue
 		}
@@ -147,10 +159,8 @@ func CheckCRL(cert, issuer *x509.Certificate, at time.Time) (RevocationStatus, e
 			lastErr = fmt.Errorf("%s: CRL expired on %s", u, crl.NextUpdate.Format(time.DateOnly))
 			continue
 		}
-		for _, e := range crl.RevokedCertificateEntries {
-			if e.SerialNumber.Cmp(cert.SerialNumber) == 0 {
-				return RevocationRevoked, nil
-			}
+		if crl.Revoked(cert.SerialNumber) {
+			return RevocationRevoked, nil
 		}
 		return RevocationGood, nil
 	}
