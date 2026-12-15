@@ -6,7 +6,7 @@ The holder inserts the card and types the PIN. The card signs a fresh random cha
 
 It is part of the research for [ÁGORA](https://github.com/felicabrera/agora), an auditable voting platform for Uruguayan organizations, and answers one question: *can we authenticate a voter with the cédula and its PIN, without going through ID Uruguay?*
 
-> **Status: proof of concept.** On 15/12/2026 it ran end to end on a Mac with an ACS CCID USB reader and a real cédula: PIN accepted, signature valid, chain up to the ACRN. It has not been tried on other card models yet. See [Known unknowns](#known-unknowns).
+> **Status: proof of concept.** On 15/12/2026 it ran end to end on a Mac with an ACS CCID USB reader, on the Agesic specimen card (current format) and on a real card of the previous format: PIN accepted, signature valid, chain up to the ACRN, not revoked. See [Known unknowns](#known-unknowns).
 
 ## Read this before using a real card
 
@@ -141,8 +141,8 @@ The program then verifies the RSA signature with the certificate's public key, b
 
 ## Known unknowns
 
-- **Key and algorithm references** for signing (`01` and `42`) come from public sources. They worked on the one real card tested so far. If signing fails with `6A88` or `6A80` on another model, try `--alg 02` or another `--key-ref`. A failed signing step does not use a PIN try.
-- **The June 2026 card model.** Its chip has not been documented publicly. The program reports exactly which step fails.
+- **Key and algorithm references** for signing (`01` and `42`) come from public sources. They worked on both cards tested so far. If signing fails with `6A88` or `6A80` on another model, try `--alg 02` or another `--key-ref`. A failed signing step does not use a PIN try.
+- **Other cards.** It has been tried on two cards so far, one of each format. If another card fails, the program reports exactly which step.
 - **Whether the issuer certificate is reachable** from the link inside the card's certificate. It was on the card tested. If it is not, put the Ministerio del Interior CA certificate in `trust/`.
 - **The revocation list is large.** The Ministerio del Interior CRL was about 13 MB with more than 250,000 entries in December 2026, so the check downloads it on every run and can take a few seconds. Downloads are capped at 64 MB; a bigger file is reported as unchecked instead of being cut, because a cut list fails to parse.
 
